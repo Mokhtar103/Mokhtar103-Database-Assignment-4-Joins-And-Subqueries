@@ -340,3 +340,113 @@ WHERE c.IsActive = 1
 			AND c2.DepartmentId = c.DepartmentId
 )
 ORDER BY d.Name, c.Title, c.Code
+
+-- Task 19
+SELECT
+    d.Name AS DepartmentName,
+    COUNT(*) AS GradedCourses,
+    AVG(CourseAverages.CourseAverage) AS DepartmentAverage
+FROM academic.Departments AS d
+INNER JOIN
+(
+    SELECT
+        c.DepartmentId,
+        c.Id AS CourseId,
+        AVG(e.FinalScore) AS CourseAverage
+    FROM academic.Courses AS c
+    INNER JOIN delivery.Sections AS s
+        ON c.Id = s.CourseId
+    INNER JOIN delivery.Enrollments AS e
+        ON s.Id = e.SectionId
+    WHERE e.FinalScore IS NOT NULL
+    GROUP BY c.DepartmentId, c.Id
+) AS CourseAverages
+    ON d.Id = CourseAverages.DepartmentId
+GROUP BY d.Id, d.Name
+ORDER BY DepartmentAverage DESC, DepartmentName ASC
+
+-- Task 20
+
+-- Developer A
+SELECT DISTINCT
+    s.Id,
+    s.StudentNumber
+FROM [identity].StudentProfiles AS s
+INNER JOIN delivery.Enrollments AS e
+ON e.StudentId = s.Id
+ORDER BY s.StudentNumber, s.Id;
+
+-- Developer B
+SELECT
+    s.Id,
+    s.StudentNumber
+FROM [identity].StudentProfiles AS s
+WHERE EXISTS
+(
+SELECT 1
+FROM delivery.Enrollments AS e
+WHERE e.StudentId = s.Id
+)
+ORDER BY s.StudentNumber, s.Id;
+
+-- 20.1
+
+-- Rows returned by Developer A but not B
+SELECT DISTINCT s.Id, s.StudentNumber
+FROM [identity].StudentProfiles AS s
+INNER JOIN delivery.Enrollments AS e
+    ON e.StudentId = s.Id
+EXCEPT
+SELECT s.Id, s.StudentNumber
+FROM [identity].StudentProfiles AS s
+WHERE EXISTS
+(
+    SELECT 1
+    FROM delivery.Enrollments AS e
+    WHERE e.StudentId = s.Id
+);
+
+-- Rows returned by Developer B but not A
+SELECT s.Id, s.StudentNumber
+FROM [identity].StudentProfiles AS s
+WHERE EXISTS
+(
+    SELECT 1
+    FROM delivery.Enrollments AS e
+    WHERE e.StudentId = s.Id
+)
+EXCEPT
+SELECT DISTINCT s.Id, s.StudentNumber
+FROM [identity].StudentProfiles AS s
+INNER JOIN delivery.Enrollments AS e
+    ON e.StudentId = s.Id
+
+-- 20.2
+-- Developer A
+SET STATISTICS IO ON
+SET STATISTICS TIME ON
+SELECT DISTINCT s.Id, s.StudentNumber
+FROM [identity].StudentProfiles AS s
+INNER JOIN delivery.Enrollments AS e
+    ON e.StudentId = s.Id
+
+SET STATISTICS TIME OFF
+SET STATISTICS IO OFF
+
+-- Developer B
+SET STATISTICS IO ON
+SET STATISTICS TIME ON
+SELECT
+    s.Id,
+    s.StudentNumber
+FROM [identity].StudentProfiles AS s
+WHERE EXISTS
+(
+SELECT 1
+FROM delivery.Enrollments AS e
+WHERE e.StudentId = s.Id
+)
+ORDER BY s.StudentNumber, s.Id;
+
+SET STATISTICS TIME OFF
+SET STATISTICS IO OFF
